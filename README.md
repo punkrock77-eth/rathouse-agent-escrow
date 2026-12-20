@@ -42,6 +42,17 @@ See [NOTES.md](./NOTES.md) for the exact rules, how this differs from ERC-8183, 
 
 The job detail only shows the actions your connected wallet can take, and disabled actions explain why. You can also verify a spec text or a downloaded file against the hashes stored onchain; hashing happens locally in your browser.
 
+### Not enough USDC on Arc? Bridge from Ethereum Sepolia
+
+When you are the client and your Arc Testnet USDC balance is below the job amount, the job shows a **Bridge USDC from Ethereum Sepolia** panel:
+
+1. It shows the job amount, your Arc balance, the shortfall and your live Ethereum Sepolia USDC balance. The bridge amount defaults to the shortfall plus a small buffer for Arc gas (gas on Arc is paid in USDC). You can edit it.
+2. Click **Get quote** to see the exact amount you will receive on Arc, the itemized fees (paid on Ethereum Sepolia) and the total that leaves your Sepolia wallet.
+3. Click **Bridge**. Your wallet switches to Ethereum Sepolia and asks you to confirm an approval and a burn. Circle then attests the burn and mints on Arc for you. Each step shows its status and a link to the transaction.
+4. When it finishes, your wallet switches back to Arc and your balance refreshes. Bridging never funds the job: click **Approve** and **Fund** yourself afterwards.
+
+You need test USDC and a little test ETH (for gas) on Ethereum Sepolia. If a bridge fails after the burn, the panel tells you the funds are in transit and offers to resume instead of burning again. This is testnet only.
+
 There is no sample data. If the contract has no jobs, the app says so.
 
 ## Tech stack
@@ -49,6 +60,7 @@ There is no sample data. If the contract has no jobs, the app says so.
 - Solidity 0.8.28, OpenZeppelin 5, Foundry
 - React, Vite, TypeScript, Tailwind CSS
 - wagmi, viem, ConnectKit
+- Circle App Kit (`@circle-fin/app-kit`) with the viem adapter (`@circle-fin/adapter-viem-v2`) for crosschain funding
 
 ## Development
 

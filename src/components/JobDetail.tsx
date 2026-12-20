@@ -9,6 +9,7 @@ import { VerifyBox } from './VerifyBox'
 import { addressUrl } from '@/escrow/config'
 import { fmtDateTime, fmtRelative, fmtUsdc, safeHttpUrl, shortAddress } from '@/escrow/format'
 import { usePendingPayee } from '@/escrow/hooks'
+import type { useBridgeFunding } from '@/escrow/useBridgeFunding'
 import { reviewDeadline, roleOf } from '@/escrow/permissions'
 import { STATUS, statusMeta, type Job } from '@/escrow/types'
 
@@ -47,7 +48,7 @@ function PayoutNotice({ job }: { job: Job }) {
   )
 }
 
-export function JobDetail({ job, now }: { job: Job; now: number }) {
+export function JobDetail({ job, now, bridge }: { job: Job; now: number; bridge: ReturnType<typeof useBridgeFunding> }) {
   const { address } = useAccount()
   const role = roleOf(job, address)
   const meta = statusMeta(job.status)
@@ -89,7 +90,7 @@ export function JobDetail({ job, now }: { job: Job; now: number }) {
         </div>
       </section>
 
-      <ActionPanel job={job} now={now} />
+      <ActionPanel key={job.id.toString()} job={job} now={now} bridge={bridge} />
       {terminal ? <PayoutNotice job={job} /> : null}
 
       <section className="card space-y-4 p-5">

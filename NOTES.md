@@ -152,6 +152,29 @@ Run them with `bun run contracts:test` (or `forge test`).
 - Configuration (contract address, USDC address, chain) lives in `src/escrow/config.ts`. The ABI is generated from the compiled
   artifact into `src/escrow/abi.ts`.
 
+## Crosschain funding (Ethereum Sepolia to Arc Testnet)
+
+The escrow contract is unchanged. This is frontend-only. When a client's Arc USDC balance is below the job amount, the job
+shows a bridge panel built on Circle App Kit (`@circle-fin/app-kit` 1.23.1) and the viem browser-wallet adapter
+(`@circle-fin/adapter-viem-v2` 1.20.4). Both are above the Arc Testnet floor (App Kit 1.18.0, adapter 1.19.2). No API key, kit
+key or Circle Console setup is used.
+
+- Code: `src/escrow/bridge.ts` (quote, bridge, resume; SDK imported lazily), `src/escrow/useBridgeFunding.ts` (state machine),
+  `src/components/BridgePanel.tsx` and `BridgeSteps.tsx` (UI). Ethereum Sepolia was added to `src/config.ts`; Arc stays the default chain.
+- The adapter is built from the connected wagmi connector's own EIP-1193 provider, so the bridging account is the connected wallet.
+- Quote: `estimateBridge` from `Ethereum_Sepolia` to `Arc_Testnet` with `useForwarder: true` and `feePayment: 'source'`. Fees are paid
+  on Sepolia and the amount minted on Arc is exact. The signed quote is passed unchanged to `bridge`. Signed quotes expire; the UI
+  disables Bridge when one is within 20 seconds of expiry.
+- Fallback: if the source-fee quote fails, the UI says so and bridges the amount plus the estimated fee and a 0.02 USDC margin (or a
+  0.50 USDC buffer if no fee estimate is available). The amount arriving on Arc can then differ slightly from the target.
+- Recovery: if the burn already succeeded, the UI never offers a new bridge. It offers `retryBridge` (resume) when the SDK returned a
+  result, or tells the user the funds are in transit when it did not. If nothing was burned, the user can retry with a fresh quote.
+- Bridging never calls the escrow. The user still clicks Approve and Fund separately.
+
+Verification done here: typecheck, lint and a production build pass. The quote calls (`estimateBridge`, source-fee and plain) were run
+against Circle's live services with a throwaway unfunded key and returned valid quotes. **No bridge was executed**: there is no wallet
+in this environment, so approve, burn, attestation and mint, the wallet chain switches and the resume path are untested end to end.
+
 ## Known limitations and assumptions
 
 - **Not externally audited.** Internal review only. Do not use with real funds, and do not deploy to mainnet without an
@@ -171,6 +194,9 @@ Run them with `bun run contracts:test` (or `forge test`).
 - **Job list size.** The UI loads the newest 100 jobs. There is no indexer and no pagination beyond that.
 - **Shared deployer.** The contract was deployed by a shared platform wallet. It has no special rights, and the contract is not
   upgradeable, so a redeploy is the only way to change behaviour.
+- **Bridge flow untested end to end.** See the crosschain funding section: quotes were verified, the bridge itself was not executed.
+- **Bridge progress is not persisted.** Reloading the page during a bridge loses the on-screen progress and the resume handle. The burn
+  transaction stays on the explorer, and Circle's forwarder still mints on Arc, so check your Arc balance before bridging again.
 - **Not verified in a real browser wallet.** The app compiles, lints and builds for production, but it has not been opened in a browser session with a wallet here, so neither its live reads nor the write flows (create, fund,
   and so on) have been exercised end to end. The contract logic itself is covered by
   the Foundry suite, and the deployed contract's constants were read back from Arc Testnet.

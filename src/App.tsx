@@ -7,6 +7,7 @@ import { Header } from '@/components/Header'
 import { JobDetail } from '@/components/JobDetail'
 import { JobList } from '@/components/JobList'
 import { useJobs, useNow } from '@/escrow/hooks'
+import { useBridgeFunding } from '@/escrow/useBridgeFunding'
 
 const FLOW = [
   { icon: Coins, title: 'Client funds', text: 'Creates a job and locks the exact USDC amount in escrow.' },
@@ -55,6 +56,8 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<bigint | null>(null)
   const [creating, setCreating] = useState(false)
   const detailRef = useRef<HTMLDivElement>(null)
+  // Lives at the app level so bridge progress survives switching between jobs.
+  const bridge = useBridgeFunding()
 
   const select = useCallback((id: bigint) => {
     setSelectedId(id)
@@ -87,7 +90,7 @@ export default function App() {
 
         <div ref={detailRef} className="min-w-0 scroll-mt-4">
           {selected ? (
-            <JobDetail job={selected} now={now} />
+            <JobDetail job={selected} now={now} bridge={bridge} />
           ) : selectedId !== null ? (
             <div className="card animate-pulse p-8 text-sm text-muted" role="status">
               Loading job #{selectedId.toString()} from the contract…

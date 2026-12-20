@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useAccount } from 'wagmi'
 import { erc20Abi, isAddress } from 'viem'
 import type { Address, Hex } from 'viem'
+import { BridgePanel } from './BridgePanel'
 import { TxStatus } from './TxStatus'
 import { FileHashButton } from './VerifyBox'
 import { escrowAbi } from '@/escrow/abi'
@@ -11,6 +12,9 @@ import { byteLength, fmtUsdc } from '@/escrow/format'
 import { useEscrowTx, usePendingPayee, useUsdcAccount } from '@/escrow/hooks'
 import { actionsFor, nextStep, roleOf, type ActionState } from '@/escrow/permissions'
 import type { ActionId, Job } from '@/escrow/types'
+import type { useBridgeFunding } from '@/escrow/useBridgeFunding'
+
+type BridgeFunding = ReturnType<typeof useBridgeFunding>
 
 const VARIANT: Record<ActionId, 'primary' | 'ghost' | 'danger'> = {
   fund: 'primary',
@@ -25,7 +29,7 @@ const VARIANT: Record<ActionId, 'primary' | 'ghost' | 'danger'> = {
 
 const HASH_PATTERN = /^0x[0-9a-fA-F]{64}$/
 
-export function ActionPanel({ job, now }: { job: Job; now: number }) {
+export function ActionPanel({ job, now, bridge }: { job: Job; now: number; bridge: BridgeFunding }) {
   const { address, isConnected } = useAccount()
   const role = roleOf(job, address)
   const tx = useEscrowTx()
@@ -118,7 +122,7 @@ export function ActionPanel({ job, now }: { job: Job; now: number }) {
       <button
         type="button"
         onClick={onClick}
-        disabled={disabledReason !== null || tx.busy}
+        disabled={disabledReason !== null || tx.busy || bridge.busy}
         className={clsx('btn w-full sm:w-auto', `btn-${VARIANT[action.id]}`)}
       >
         {label}
@@ -152,6 +156,9 @@ export function ActionPanel({ job, now }: { job: Job; now: number }) {
             const reason = reasonFor(action)
             if (action.id === 'fund') {
               const fundBlocked = action.reason ?? (lowBalance ? reason : null)
+              // The bridge panel stays visible while a bridge runs or after it ends, so progress is never lost
+              // when the refreshed balance clears the low-balance state.
+              const bridgeVisible = !action.reason && !!address && balance !== undefined && (lowBalance || bridge.phase !== 'idle')
               return (
                 <div key="fund" className="space-y-3">
                   <div className="flex flex-wrap gap-3">
@@ -169,6 +176,9 @@ export function ActionPanel({ job, now }: { job: Job; now: number }) {
                     <a href={FAUCET_URL} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold underline underline-offset-2">
                       Get test USDC from the Circle faucet
                     </a>
+                  ) : null}
+                  {bridgeVisible && address && balance !== undefined ? (
+                    <BridgePanel account={address} jobAmount={job.amount} arcBalance={balance} bridge={bridge} />
                   ) : null}
                 </div>
               )
