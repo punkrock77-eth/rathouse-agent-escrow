@@ -3,6 +3,7 @@ import { ExternalLink, Info } from 'lucide-react'
 import { TokenUSDC } from '@web3icons/react'
 import type { Address } from 'viem'
 import { ActionPanel } from './ActionPanel'
+import { ProviderReputation } from './ProviderReputation'
 import { StatusBadge } from './StatusBadge'
 import { Stepper } from './Stepper'
 import { VerifyBox } from './VerifyBox'
@@ -102,6 +103,8 @@ export function JobDetail({ job, now, bridge }: { job: Job; now: number; bridge:
           <Party label="Evaluator (decides)" address={job.evaluator} isYou={role === 'evaluator'} />
         </div>
       </section>
+
+      <ProviderReputation provider={job.provider} />
 
       <section className="card space-y-4 p-5">
         <h3 className="label-caps">Spec and deliverable</h3>

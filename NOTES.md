@@ -175,6 +175,30 @@ Verification done here: typecheck, lint and a production build pass. The quote c
 against Circle's live services with a throwaway unfunded key and returned valid quotes. **No bridge was executed**: there is no wallet
 in this environment, so approve, burn, attestation and mint, the wallet chain switches and the resume path are untested end to end.
 
+## ERC-8004 provider identity (read-only)
+
+Frontend only; the escrow contract is unchanged and no ERC-8004 call is ever signed or sent. `src/escrow/erc8004.ts` reads the
+Arc Testnet registries (identity `0x8004A818BFB912233c491871b3d84c89A494BD9e`, reputation `0x8004B663056A597Dffe9eCcC1965A193B7388713`)
+with its own public client on chain 5042002, so it works with no wallet and on any wallet network. `src/components/ProviderReputation.tsx`
+renders it in the job detail. States: loading, none, found, partial (holds an identity but the id could not be resolved or verified),
+error (the `balanceOf` read failed). None of them affects an escrow action.
+
+- The identity registry is not enumerable. Candidate agent ids come from the explorer's NFT transfer history for the provider
+  (newest first, filtered to the registry, at most 10 checked) and each one is verified with `ownerOf` before it is trusted.
+- Agent URIs are display only. http(s) and well-formed `ipfs://` values are links (IPFS through the public ipfs.io gateway), `data:`
+  and anything else is shown as truncated text. Nothing behind a URI is fetched into the page.
+- Reputation reads `getClients` and then `getSummary` with all clients and empty tags. Observed on live Arc Testnet data, the
+  summary value behaves as a count-weighted average of feedback values across tags, so the UI labels it "Average feedback value" and
+  "Feedback entries" and says tags may measure different things. ERC-8004 itself does not define the aggregation, so this is the
+  registry's behaviour, not a guarantee.
+- `getSummary` reverts for the whole list when any single client entry reverts (seen live on agent 1). A single call is tried first;
+  on revert the list is read in chunks of 25 and failing chunks are bisected so bad clients are skipped and counted. A figure combined
+  from several reads is flagged approximate. Agents with more than 500 feedback clients are summarized over the most recent 500, and the UI says so.
+- The job list shows no ERC-8004 badge. A badge per row would trigger one explorer request plus several registry reads per visible job,
+  and the explorer API is rate limited. Detail-only keeps it to one cached lookup per provider.
+- Results are cached per provider (5 minute freshness, no polling, no refetch on focus). A completed escrow transaction refreshes
+  all queries, which also refreshes this card once.
+
 ## Known limitations and assumptions
 
 - **Not externally audited.** Internal review only. Do not use with real funds, and do not deploy to mainnet without an
@@ -197,6 +221,8 @@ in this environment, so approve, burn, attestation and mint, the wallet chain sw
 - **Bridge flow untested end to end.** See the crosschain funding section: quotes were verified, the bridge itself was not executed.
 - **Bridge progress is not persisted.** Reloading the page during a bridge loses the on-screen progress and the resume handle. The burn
   transaction stays on the explorer, and Circle's forwarder still mints on Arc, so check your Arc balance before bridging again.
+- **ERC-8004 data is untrusted social signal.** Anyone can register an identity or post feedback, and the explorer API used to find
+  agent ids can be rate limited or unreachable (the card then shows the partial state).
 - **Not verified in a real browser wallet.** The app compiles, lints and builds for production, but it has not been opened in a browser session with a wallet here, so neither its live reads nor the write flows (create, fund,
   and so on) have been exercised end to end. The contract logic itself is covered by
   the Foundry suite, and the deployed contract's constants were read back from Arc Testnet.

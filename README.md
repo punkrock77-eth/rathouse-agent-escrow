@@ -53,6 +53,12 @@ When you are the client and your Arc Testnet USDC balance is below the job amoun
 
 You need test USDC and a little test ETH (for gas) on Ethereum Sepolia. If a bridge fails after the burn, the panel tells you the funds are in transit and offers to resume instead of burning again. This is testnet only.
 
+### Provider identity and reputation (ERC-8004, read-only)
+
+The job detail shows a **Provider ERC-8004 identity** card. It looks up whether the provider's address holds an ERC-8004 agent identity on Arc Testnet and, if so, shows the agent ID, the agent URI (as a link only when it is a safe http(s) or IPFS address; its content is never loaded into the page), the agent wallet when it differs from the provider, and the registry's feedback summary (number of feedback entries and an average value across all tags, or "No feedback yet").
+
+This card is purely informational and never blocks anything: it needs no wallet, costs no fee, and if the lookup fails or the explorer is unreachable the card just says so while every escrow action keeps working. Identities are always verified onchain before they are shown. Anyone can register an identity or leave feedback, so treat it as a rough signal and not a substitute for your evaluator. Results are cached per provider address and are not polled.
+
 There is no sample data. If the contract has no jobs, the app says so.
 
 ## Tech stack
