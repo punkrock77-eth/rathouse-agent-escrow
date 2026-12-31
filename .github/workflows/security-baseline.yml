@@ -1,0 +1,58 @@
+name: Security baseline
+# Pin discipline for our own workflow files. Dependency review is
+# deliberately NOT a job here (removed 30 Dec 2026 audit fix): the old
+# job ran on every PR/push holding pull-requests: write while its only
+# real step was disabled. To enable it later: verify the current
+# actions/dependency-review-action release SHA upstream, record it in
+# PINS.md, then add a PR-only job pinned by that SHA with permissions
+# contents: read + pull-requests: write (write only for its PR comment,
+# granted only once the step actually runs).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: security-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflow-pin-check:
+    name: Every action pinned by full SHA
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (audit first, block after baseline)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fail on floating action tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Anchored patterns: normal block style, flow-mapping step
+          # (- {uses: ...}), and flow-mapping job (call: {uses: ...}).
+          # Anchoring keeps these grep lines from matching themselves.
+          bad=$(grep -RhoE '(^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*[^[:space:]#]+|^[[:space:]]*-[[:space:]]*\{[^}]*uses:[[:space:]]*[^[:space:],}#]+|^[[:space:]]*[A-Za-z0-9_-]+:[[:space:]]*\{[^}]*uses:[[:space:]]*[^[:space:],}#]+)' .github/workflows \
+            | tr -d "\"'" \
+            | grep -vE '@[0-9a-f]{40}([[:space:],}]|$)' || true)
+          if [ -n "$bad" ]; then
+            echo "Unpinned actions found:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "All actions pinned by full commit SHA."
