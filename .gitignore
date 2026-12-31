@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Foundry (paths from foundry.toml)
+contracts/out/
+contracts/cache/
+cache/
+out/
+broadcast/
+
+# Local environment and secrets: never commit credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

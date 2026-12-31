@@ -1,0 +1,11 @@
+# Security-critical files: changes need the owner's review.
+# NOTE: CODEOWNERS alone does not block merges. Requiring code-owner
+# review is deliberately NOT enabled here: the owner is also the
+# author, so it would lock his own merges (lesson from hubal-agent,
+# 30 Dec 2026). This file is a review-routing signal, not a gate.
+/.github/workflows/ @punkrock77-eth
+/.gitleaks.toml @punkrock77-eth
+/.gitleaksignore @punkrock77-eth
+/.trufflehog-exclude.txt @punkrock77-eth
+/.github/dependabot.yml @punkrock77-eth
+/SECURITY.md @punkrock77-eth

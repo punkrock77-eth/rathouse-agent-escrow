@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # Keep pinned action SHAs current; Dependabot bumps SHA + version comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, security]
+  # This repo is npm (package.json). No lockfile is committed yet,
+  # so Dependabot tracks the manifest ranges as declared.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, security]

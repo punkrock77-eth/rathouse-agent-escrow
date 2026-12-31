@@ -76,8 +76,9 @@ ERC-8183 function interface and makes no claim of interface compatibility: funct
 | `bytes32` deliverable | URL string plus `bytes32` content hash | Required by this project. |
 | `description` string | Short `title` string plus `bytes32 specHash` | Required by this project. The full spec text stays offchain. |
 
-ERC-8004 identity and reputation are intentionally not integrated. They would add registry dependencies and an identity step
-without making the escrow safer. A client or evaluator can look up agents in the ERC-8004 registries separately.
+ERC-8004 identity and reputation are intentionally not integrated into the escrow contract. Registry dependencies and an
+identity step would not make the escrow safer. The frontend does show a read-only ERC-8004 provider card (see the
+ERC-8004 section below); no ERC-8004 call is ever signed or sent, and it never affects an escrow action.
 
 ## Design decisions worth knowing
 
@@ -86,12 +87,26 @@ without making the escrow safer. A client or evaluator can look up agents in the
 - **Review window (7 days, constant).** After a submission the evaluator can act until `submittedAt + 7 days`. After that only
   the client can act, by reclaiming. The two windows never overlap, so there is no race between them.
 - **Deadline boundaries.** Funding needs `now < deadline`. Accepting and submitting are allowed up to and including the
-  deadline. Reclaiming from Funded/Accepted needs `now > deadline`.
+  deadline. Reclaiming from Funded/Accepted needs `now > deadline`. This asymmetry is deliberate, not an off-by-one:
+  funding at the deadline would lock money for a job that can no longer be worked, while a provider who accepts or
+  submits in the deadline second still gets the full review window, and the client cannot reclaim in that same second.
+  The evaluator window has the same shape: approve/reject up to and including `submittedAt + 7 days`, reclaim only
+  after it, so the two never overlap.
+- **Direct transfers are locked surplus.** Only `fundJob` credits a job, and it verifies the exact received amount.
+  USDC sent straight to the contract address belongs to no job: there is no owner, sweep or rescue function, so it can
+  never leave. It also cannot be drained by any job, because every payout is exactly a funded job's `amount`
+  (solvency holds; only the conservation equality `balance == live jobs + pending credits` gains a surplus term).
+  Found by invariant fuzzing 23 Dec 2026 (1 USDC donation asserted locked). A `rescueSurplus` limited to the surplus
+  is a possible v2 addition; v1 documents it instead of adding an admin-shaped function.
 - **Deferred payouts (blocklist protection).** USDC issuers can block addresses, which makes a transfer to that address revert.
   Without protection, a blocked provider could stop an approval from completing, or a blocked client could stop a rejection.
   Every terminal transition therefore sets the final status first and then tries the transfer. If the token refuses it, the
   amount stays in the contract as a credit for that one payee (`pendingPayee[jobId]`) and an event is emitted. Only that payee
-  can call `claimPayout(jobId, to)`, to any recipient, once. The other party can never take it.
+  can call `claimPayout(jobId, to)`, to any recipient, once. The other party can never take it. Invariant, stated
+  explicitly because `claimPayout` itself checks no job status: `pendingPayee[jobId] != 0` implies the job is already
+  in a terminal status and has paid out 0 so far. That holds because `_release` is only called after the terminal
+  status is set, and `claimPayout` zeroes the credit before transferring (a failed claim reverts and restores it).
+  Verified by invariant fuzzing 23 Dec 2026; a future version may add a status assert to make it self-evident.
 - **Title and URL size limits** keep gas and event sizes bounded.
 
 ## Security review summary
